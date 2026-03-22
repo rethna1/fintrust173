@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FinTrust – EMI vs SIP Calculator</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+*{ box-sizing:border-box; }
+
+body{
+  margin:0;
+  background:#f4f6f8;
+  font-family: Arial, sans-serif;
+}
+
+.app{
+  max-width:520px;
+  margin:auto;
+  padding:18px 16px 32px;
+}
+
+.header{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin-bottom:20px;
+}
+
+.logo{
+  width:48px;
+  height:48px;
+  border-radius:50%;
+  background:#0aa06e;
+  color:#fff;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  font-weight:700;
+}
+
+.brand h1{ margin:0; font-size:20px; }
+.brand p{ margin:2px 0 0; font-size:13px; color:#666; }
+
+.hero{
+  text-align:center;
+  margin-bottom:20px;
+}
+
+.card{
+  background:#fff;
+  padding:16px;
+  border-radius:12px;
+  box-shadow:0 4px 12px rgba(0,0,0,0.08);
+}
+
+label{
+  display:block;
+  margin-top:12px;
+  font-weight:bold;
+}
+
+input{
+  width:100%;
+  height:48px;
+  padding:10px;
+  margin-top:6px;
+  border-radius:8px;
+  border:2px solid #ccc;
+  font-size:16px;
+}
+
+input:focus{
+  border-color:#0aa06e;
+  outline:none;
+}
+
+button{
+  width:100%;
+  height:46px;
+  margin-top:12px;
+  border:none;
+  border-radius:8px;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.calcbtn{ background:#0b63c5; color:white; }
+.resetbtn{ background:#c0392b; color:white; }
+.whatsappbtn{ background:#25D366; color:white; }
+
+.result{
+  margin-top:18px;
+  background:#eef5ff;
+  padding:14px;
+  border-radius:8px;
+  font-size:15px;
+  line-height:1.6;
+}
+
+.chart-box{
+  margin-top:25px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+<div class="header">
+<div class="logo">FT</div>
+<div class="brand">
+<h1>FinTrust</h1>
+<p>Smart Financial Tools</p>
+</div>
+</div>
+
+<div class="hero">
+<h2>Buy Home Without Loan?</h2>
+<p>Compare EMI vs SIP vs Step-Up SIP</p>
+</div>
+
+<div class="card">
+
+<label>Loan Amount (₹)</label>
+<input type="number" id="loan">
+
+<label>Loan Interest (%)</label>
+<input type="number" id="loanRate">
+
+<label>Loan Tenure (Years)</label>
+<input type="number" id="loanYears">
+
+<label>Monthly SIP (₹)</label>
+<input type="number" id="sip">
+
+<label>SIP Return (%)</label>
+<input type="number" id="sipRate">
+
+<label>SIP Years</label>
+<input type="number" id="sipYears">
+
+<label>Step-Up Increase (% yearly)</label>
+<input type="number" id="stepup">
+
+<button class="calcbtn" onclick="calculate()">Compare</button>
+<button class="resetbtn" onclick="resetCalc()">Reset</button>
+
+<div class="result" id="result"></div>
+
+<div class="chart-box">
+<canvas id="chart"></canvas>
+</div>
+
+<button class="whatsappbtn" onclick="shareWhatsApp()">Share WhatsApp</button>
+
+</div>
+
+</div>
+
+<script>
+
+const rupee="\u20B9";
+let chart;
+let summaryText="";
+
+const defaults = {
+loan: 5000000,
+loanRate: 9,
+loanYears: 20,
+sip: 20000,
+sipRate: 12,
+sipYears: 10,
+stepup: 10
+};
+
+window.onload = resetCalc;
+
+function calculate(){
+
+let loan = +document.getElementById("loan").value;
+let loanRate = (+document.getElementById("loanRate").value)/100/12;
+let loanMonths = (+document.getElementById("loanYears").value)*12;
+
+let sip = +document.getElementById("sip").value;
+let sipRate = (+document.getElementById("sipRate").value)/100/12;
+let sipYears = +document.getElementById("sipYears").value;
+let stepup = (+document.getElementById("stepup").value)/100;
+
+/* EMI */
+let emi = loan * loanRate * Math.pow(1+loanRate, loanMonths) /
+(Math.pow(1+loanRate, loanMonths)-1);
+
+let totalPayment = emi * loanMonths;
+
+/* NORMAL SIP */
+let sipMonths = sipYears*12;
+let normalFV = sip * ((Math.pow(1+sipRate, sipMonths)-1)/sipRate)*(1+sipRate);
+
+/* STEP-UP SIP */
+let stepFV = 0;
+let totalMonths = sipYears * 12;
+
+for(let y=0;y<sipYears;y++){
+let monthlySip = sip * Math.pow(1+stepup,y);
+
+for(let m=1;m<=12;m++){
+let currentMonth = y*12 + m;
+let monthsLeft = totalMonths - currentMonth;
+stepFV += monthlySip * Math.pow(1+sipRate, monthsLeft);
+}
+}
+
+/* INVESTED */
+let normalInvested = sip * sipMonths;
+
+let stepInvested = 0;
+for(let y=0;y<sipYears;y++){
+stepInvested += sip * Math.pow(1+stepup,y) * 12;
+}
+
+/* YEARS */
+let yearsToGoal = 0;
+let temp = 0;
+
+while(temp < loan && yearsToGoal < 50){
+yearsToGoal++;
+temp = sip * ((Math.pow(1+sipRate, yearsToGoal*12)-1)/sipRate)*(1+sipRate);
+}
+
+/* CORRECT INSIGHT */
+let loanInterest = totalPayment - loan;
+let normalGain = normalFV - normalInvested;
+let stepGain = stepFV - stepInvested;
+let advantageStep = stepFV - loan;
+
+/* RESULT */
+
+document.getElementById("result").innerHTML=
+
+"<b>🏠 HOME LOAN</b><br>"+
+"EMI: "+rupee+Math.round(emi).toLocaleString()+"<br>"+
+"Total Payment: "+rupee+Math.round(totalPayment).toLocaleString()+"<br><br>"+
+
+"<b>📈 NORMAL SIP</b><br>"+
+"Invested: "+rupee+Math.round(normalInvested).toLocaleString()+"<br>"+
+"Future Value: "+rupee+Math.round(normalFV).toLocaleString()+"<br><br>"+
+
+"<b>🚀 STEP-UP SIP</b><br>"+
+"Invested: "+rupee+Math.round(stepInvested).toLocaleString()+"<br>"+
+"Future Value: "+rupee+Math.round(stepFV).toLocaleString()+"<br><br>"+
+
+"<b>⏳ Years to Buy House:</b> "+yearsToGoal+" Years<br><br>"+
+
+"<b>💡 INSIGHT</b><br>"+
+"✔ Extra Paid in Loan: "+rupee+Math.round(loanInterest).toLocaleString()+"<br>"+
+"✔ Gain with SIP: "+rupee+Math.round(normalGain).toLocaleString()+"<br>"+
+"✔ Gain with Step-Up SIP: "+rupee+Math.round(stepGain).toLocaleString()+"<br>"+
+"✔ Wealth Advantage (Step-Up vs Loan): "+rupee+Math.round(advantageStep).toLocaleString();
+
+/* CHART */
+drawChart(sipRate, loan, sip);
+
+/* WHATSAPP SUMMARY (YOUR EXACT FORMAT) */
+
+summaryText =
+"🏠 BUY HOME WITHOUT LOAN\n\n"+
+
+"📊 LOAN DETAILS\n"+
+"Loan Amount: "+rupee+loan.toLocaleString()+"\n"+
+"Interest Rate: "+(loanRate*12*100).toFixed(2)+"%\n"+
+"Tenure: "+(loanMonths/12)+" Years\n"+
+"EMI: "+rupee+Math.round(emi).toLocaleString()+"\n"+
+"Total Payment: "+rupee+Math.round(totalPayment).toLocaleString()+"\n"+
+"Interest Paid: "+rupee+Math.round(loanInterest).toLocaleString()+"\n\n"+
+
+"📈 NORMAL SIP PLAN\n"+
+"Monthly SIP: "+rupee+sip.toLocaleString()+"\n"+
+"Return: "+(sipRate*12*100).toFixed(2)+"%\n"+
+"Investment Period: "+sipYears+" Years\n"+
+"Total Invested: "+rupee+Math.round(normalInvested).toLocaleString()+"\n"+
+"Future Value: "+rupee+Math.round(normalFV).toLocaleString()+"\n\n"+
+
+"🚀 STEP-UP SIP PLAN\n"+
+"Starting SIP: "+rupee+sip.toLocaleString()+"\n"+
+"Step-Up: "+(stepup*100)+"% yearly\n"+
+"Return: "+(sipRate*12*100).toFixed(2)+"%\n"+
+"Investment Period: "+sipYears+" Years\n"+
+"Total Invested: "+rupee+Math.round(stepInvested).toLocaleString()+"\n"+
+"Future Value: "+rupee+Math.round(stepFV).toLocaleString()+"\n\n"+
+
+"🏡 WITHOUT LOAN STRATEGY\n"+
+"You can reach property value in approx "+yearsToGoal+" Years\n\n"+
+
+"KEY INSIGHTS\n"+
+"- Extra Paid in Loan: "+rupee+Math.round(loanInterest).toLocaleString()+"\n"+
+"- Gain with SIP: "+rupee+Math.round(normalGain).toLocaleString()+"\n"+
+"- Gain with Step-Up SIP: "+rupee+Math.round(stepGain).toLocaleString()+"\n"+
+"- Wealth Advantage (Step-Up vs Loan): "+rupee+Math.round(advantageStep).toLocaleString()+"\n\n"+
+
+"📞 FinTrust\n8590858767";
+
+}
+
+function drawChart(rate, loan, sip){
+
+let years=[], sipData=[], loanData=[];
+
+for(let y=1;y<=20;y++){
+years.push(y);
+let fv = sip * ((Math.pow(1+rate, y*12)-1)/rate)*(1+rate);
+sipData.push(Math.round(fv));
+loanData.push(loan);
+}
+
+if(chart) chart.destroy();
+
+chart=new Chart(document.getElementById("chart"),{
+type:"line",
+data:{
+labels:years,
+datasets:[
+{label:"SIP Growth",data:sipData},
+{label:"Loan Amount",data:loanData}
+]
+}
+});
+
+}
+
+function shareWhatsApp(){
+if(!summaryText){ alert("Please calculate first"); return; }
+window.open("https://wa.me/?text="+encodeURIComponent(summaryText),'_blank');
+}
+
+function resetCalc(){
+document.getElementById("loan").value = defaults.loan;
+document.getElementById("loanRate").value = defaults.loanRate;
+document.getElementById("loanYears").value = defaults.loanYears;
+document.getElementById("sip").value = defaults.sip;
+document.getElementById("sipRate").value = defaults.sipRate;
+document.getElementById("sipYears").value = defaults.sipYears;
+document.getElementById("stepup").value = defaults.stepup;
+document.getElementById("result").innerHTML="";
+if(chart) chart.destroy();
+summaryText="";
+}
+
+</script>
+
+</body>
+</html>
